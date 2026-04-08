@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Our Place">
+<meta name="theme-color" content="#fce4ec">
+<title>Our Place 🌸</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #fff9fb; color: #222;
+  max-width: 430px; margin: 0 auto;
+  height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+}
+
+/* WHO SCREEN */
+#who-screen {
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:1.5rem; padding:2rem;
+  background: linear-gradient(160deg,#fce4ec 0%,#e3f2fd 60%,#e8f5e9 100%);
+}
+#who-screen h1 { font-size:2rem; font-weight:700; }
+#who-screen p { color:#888; font-size:0.9rem; margin-top:-1rem; }
+.who-btns { display:flex; flex-direction:column; gap:0.85rem; width:100%; }
+.who-btn {
+  padding:1.1rem 1.5rem; border-radius:18px; border:none;
+  font-family:inherit; font-size:1.1rem; font-weight:600; cursor:pointer;
+  display:flex; align-items:center; gap:0.75rem; transition:transform 0.12s;
+  box-shadow:0 4px 16px rgba(0,0,0,0.07);
+}
+.who-btn:active { transform:scale(0.97); }
+.who-btn.matt { background:#222; color:white; }
+.who-btn.jessi { background:white; color:#222; border:2px solid #f0e0e8; }
+.who-av { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
+.who-btn.matt .who-av { background:rgba(255,255,255,0.15); }
+.who-btn.jessi .who-av { background:#fce4ec; }
+
+/* SETUP WARNING */
+#setup-warning {
+  display:none; background:#fff3cd; border:1px solid #ffc107;
+  border-radius:12px; padding:1rem; margin:0 1.5rem; font-size:0.82rem;
+  color:#856404; line-height:1.5; text-align:center;
+}
+#setup-warning a { color:#856404; font-weight:600; }
+
+/* APP */
+#app { flex:1; display:none; flex-direction:column; overflow:hidden; }
+#app.on { display:flex; }
+
+/* HEADER */
+.hdr {
+  padding:14px 1.25rem 12px;
+  padding-top:calc(14px + env(safe-area-inset-top,0px));
+  background:white; border-bottom:1px solid #f0e0e8;
+  display:flex; align-items:center; justify-content:space-between; flex-shrink:0;
+}
+.hdr-left { display:flex; align-items:center; gap:10px; }
+.hdr-avatar {
+  width:36px; height:36px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.4rem; background:#fce4ec; flex-shrink:0; cursor:pointer;
+}
+.hdr-name { font-size:1rem; font-weight:700; }
+.hdr-sub { font-size:0.72rem; color:#bbb; }
+.hdr-right { display:flex; align-items:center; gap:6px; font-size:0.82rem; color:#aaa; }
+.dot { width:7px; height:7px; border-radius:50%; background:#81c784; flex-shrink:0; }
+.partner-av { font-size:1.1rem; }
+
+/* TABS */
+.tabs {
+  display:flex; background:white; border-top:1px solid #f0e0e8;
+  padding-bottom:env(safe-area-inset-bottom,0px); flex-shrink:0;
+}
+.tab {
+  flex:1; padding:10px 0 8px; background:none; border:none;
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  cursor:pointer; font-family:inherit; transition:opacity 0.15s;
+}
+.tab svg { width:20px; height:20px; stroke:#ccc; stroke-width:1.8; fill:none; }
+.tab span { font-size:10px; color:#ccc; font-weight:500; }
+.tab.on svg { stroke:#e91e8c; }
+.tab.on span { color:#e91e8c; }
+
+/* SCREENS */
+.scr { display:none; flex:1; flex-direction:column; overflow:hidden; }
+.scr.on { display:flex; }
+
+/* HOME */
+#home .scroll { flex:1; overflow-y:auto; padding:1.25rem; display:flex; flex-direction:column; gap:1rem; }
+.hero {
+  border-radius:20px; padding:1.5rem;
+  background:linear-gradient(135deg,#fce4ec 0%,#e3f2fd 100%);
+  display:flex; justify-content:space-between; align-items:center;
+}
+.hero-label { font-size:0.78rem; color:#e91e8c; font-weight:600; margin-bottom:2px; }
+.hero-name { font-size:2rem; font-weight:700; line-height:1.1; }
+.hero-date { font-size:0.78rem; color:#999; margin-top:5px; }
+.hero-emoji { font-size:3rem; }
+
+/* MOOD CARD */
+.mood-card {
+  background:white; border:1px solid #f0e0e8; border-radius:18px;
+  padding:1.1rem 1.25rem; cursor:pointer; transition:transform 0.12s;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.mood-card:active { transform:scale(0.98); }
+.mood-left { display:flex; align-items:center; gap:0.75rem; }
+.mood-label { font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.07em; color:#ccc; margin-bottom:3px; }
+.mood-current { font-size:0.95rem; font-weight:600; }
+.mood-right { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.mood-partner-row { display:flex; align-items:center; gap:5px; font-size:0.72rem; color:#aaa; }
+.mood-big { font-size:1.9rem; }
+
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+.card {
+  background:white; border:1px solid #f0e0e8; border-radius:18px; padding:1.2rem;
+  cursor:pointer; transition:transform 0.12s; display:flex; flex-direction:column; gap:7px;
+}
+.card:active { transform:scale(0.96); }
+.card .icon { font-size:1.7rem; }
+.card .ct { font-weight:600; font-size:0.9rem; }
+.card .cs { font-size:0.74rem; color:#bbb; line-height:1.3; }
+
+/* LOCATION */
+#location .scroll { flex:1; overflow-y:auto; padding:1.25rem; display:flex; flex-direction:column; gap:1rem; }
+#map { width:100%; height:270px; border-radius:18px; border:1px solid #f0e0e8; overflow:hidden; flex-shrink:0; }
+.dist-card {
+  background:linear-gradient(135deg,#fce4ec,#e8f5e9); border-radius:18px;
+  padding:1.1rem 1.4rem; display:flex; align-items:center; gap:1rem;
+}
+.dist-big { font-size:2.2rem; font-weight:700; line-height:1; }
+.dist-meta { font-size:0.78rem; color:#888; margin-top:3px; }
+.loc-row { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+.loc-card { background:white; border:1px solid #f0e0e8; border-radius:16px; padding:0.9rem 1rem; }
+.loc-card.me { border-top:3px solid #f48fb1; }
+.loc-card.them { border-top:3px solid #90caf9; }
+.loc-who { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.07em; color:#ccc; margin-bottom:5px; }
+.loc-addr { font-size:0.82rem; font-weight:500; line-height:1.35; color:#333; }
+.loc-time { font-size:0.68rem; color:#ccc; margin-top:4px; }
+.refresh-btn {
+  padding:0.9rem; background:white; border:1px solid #f0e0e8; border-radius:14px;
+  font-family:inherit; font-size:0.9rem; font-weight:500; cursor:pointer; color:#222; transition:background 0.15s;
+}
+.refresh-btn:active { background:#fce4ec; }
+
+/* MESSAGES */
+#messages { display:none; flex:1; flex-direction:column; overflow:hidden; }
+#messages.on { display:flex; }
+.msgs-body { flex:1; overflow-y:auto; padding:1rem 1.1rem; display:flex; flex-direction:column; gap:6px; }
+.day-sep {
+  align-self:center; font-size:0.68rem; color:#bbb;
+  background:#fce4ec; padding:3px 10px; border-radius:20px; margin:4px 0;
+}
+.msg { max-width:78%; padding:0.65rem 0.95rem; border-radius:18px; font-size:0.9rem; line-height:1.45; word-break:break-word; }
+.msg.me { align-self:flex-end; background:#222; color:white; border-bottom-right-radius:5px; }
+.msg.them { align-self:flex-start; background:white; border:1px solid #f0e0e8; border-bottom-left-radius:5px; color:#222; }
+.msg .t { font-size:0.64rem; opacity:0.5; margin-top:3px; display:block; }
+.msg.me .t { text-align:right; }
+.stickers { display:flex; gap:8px; padding:6px 1.1rem; overflow-x:auto; scrollbar-width:none; flex-shrink:0; }
+.stickers::-webkit-scrollbar { display:none; }
+.sticker { font-size:1.3rem; padding:5px 7px; background:white; border:1px solid #f0e0e8; border-radius:10px; cursor:pointer; flex-shrink:0; transition:transform 0.1s; }
+.sticker:active { transform:scale(1.25); }
+.input-row {
+  padding:8px 1rem; padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  background:white; border-top:1px solid #f0e0e8;
+  display:flex; gap:8px; align-items:flex-end; flex-shrink:0;
+}
+.msg-in {
+  flex:1; padding:0.65rem 1rem; border:1.5px solid #f0e0e8; border-radius:22px;
+  font-family:inherit; font-size:0.95rem; resize:none; outline:none; max-height:110px;
+  background:#fff9fb; color:#222; line-height:1.4; transition:border-color 0.2s;
+}
+.msg-in:focus { border-color:#f48fb1; }
+.send {
+  width:40px; height:40px; border-radius:50%; background:#222; border:none;
+  cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:transform 0.1s;
+}
+.send:active { transform:scale(0.88); }
+.send svg { width:15px; height:15px; stroke:white; stroke-width:2.3; fill:none; }
+
+/* OVERLAYS */
+.overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.35);
+  display:flex; align-items:flex-end; justify-content:center;
+  z-index:999; opacity:0; pointer-events:none; transition:opacity 0.2s;
+}
+.overlay.open { opacity:1; pointer-events:all; }
+.sheet {
+  background:white; border-radius:24px 24px 0 0;
+  padding:1.25rem 1.25rem 2rem;
+  width:100%; max-width:430px;
+  transform:translateY(100%);
+  transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  max-height:80dvh; overflow-y:auto;
+}
+.overlay.open .sheet { transform:translateY(0); }
+.sheet-title { font-size:1rem; font-weight:700; margin-bottom:0.2rem; }
+.sheet-sub { font-size:0.8rem; color:#bbb; margin-bottom:1.25rem; }
+
+/* MOOD GRID */
+.mood-grid { display:flex; flex-direction:column; gap:0.75rem; }
+.mood-cat-head {
+  font-size:0.72rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:0.07em; color:#bbb; padding:0.25rem 0 0.1rem;
+  border-top:1px solid #f5eef0; margin-top:0.25rem;
+}
+.mood-cat-head:first-child { border-top:none; margin-top:0; }
+.mood-cat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:0.5rem; }
+.mood-opt {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:0.65rem 0.3rem; border-radius:14px; border:1.5px solid transparent;
+  background:#fafafa; cursor:pointer; transition:all 0.15s;
+}
+.mood-opt:active { transform:scale(0.93); }
+.mood-opt.sel { border-color:#f48fb1; background:#fff0f5; }
+.mood-opt .me { font-size:1.5rem; }
+.mood-opt .ml { font-size:0.62rem; color:#888; font-weight:500; text-align:center; line-height:1.2; }
+
+/* AVATAR GRID */
+.av-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:0.6rem; }
+.av-opt {
+  aspect-ratio:1; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.6rem; cursor:pointer;
+  border:2.5px solid transparent; background:#fafafa; transition:all 0.15s;
+}
+.av-opt:active { transform:scale(0.9); }
+.av-opt.sel { border-color:#f48fb1; background:#fff0f5; }
+
+/* SYNC STATUS */
+.sync-bar {
+  text-align:center; font-size:0.72rem; padding:5px;
+  color:#aaa; flex-shrink:0; background:white;
+  border-bottom:1px solid #f0e0e8;
+}
+.sync-bar.live { color:#81c784; }
+.sync-bar.err { color:#f48fb1; }
+
+/* DATE IDEAS */
+#dates .scroll { flex:1; overflow-y:auto; padding:1.25rem; display:flex; flex-direction:column; gap:0.85rem; }
+.dates-header { font-size:1.05rem; font-weight:700; color:#222; }
+.dates-sub { font-size:0.78rem; color:#bbb; margin-top:-0.5rem; }
+.idea-card {
+  background:white; border:1px solid #f0e0e8; border-radius:16px;
+  padding:0.9rem 1rem; display:flex; align-items:center; gap:0.75rem;
+  transition:opacity 0.2s;
+}
+.idea-card.done { opacity:0.45; }
+.idea-card.done .idea-text { text-decoration:line-through; }
+.idea-body { flex:1; min-width:0; }
+.idea-text { font-size:0.9rem; font-weight:500; color:#222; line-height:1.35; }
+.idea-meta { font-size:0.68rem; color:#ccc; margin-top:3px; }
+.idea-actions { display:flex; gap:6px; flex-shrink:0; }
+.idea-btn {
+  display:flex; flex-direction:column; align-items:center; gap:1px;
+  background:#fafafa; border:1px solid #f0e0e8; border-radius:10px;
+  padding:5px 8px; cursor:pointer; font-size:1rem; transition:all 0.15s;
+}
+.idea-btn:active { transform:scale(0.88); }
+.idea-btn.heart.lit { background:#fff0f5; border-color:#f48fb1; }
+.idea-btn .cnt { font-size:0.62rem; color:#bbb; }
+.idea-add-row {
+  display:flex; gap:8px; align-items:center;
+  background:white; border:1px solid #f0e0e8; border-radius:16px; padding:0.6rem 0.85rem;
+}
+.idea-add-row input {
+  flex:1; border:none; outline:none; font-family:inherit; font-size:0.9rem;
+  background:transparent; color:#222;
+}
+.idea-add-row input::placeholder { color:#ccc; }
+.idea-add-btn {
+  background:#222; color:white; border:none; border-radius:10px;
+  padding:7px 14px; font-family:inherit; font-size:0.82rem; font-weight:600; cursor:pointer;
+}
+.idea-add-btn:active { opacity:0.8; }
+.empty-state { text-align:center; color:#ccc; padding:2rem 1rem; font-size:0.9rem; line-height:1.8; }
+
+/* MEMORIES / BUCKET LIST */
+#memories .scroll { flex:1; overflow-y:auto; padding:1.25rem; display:flex; flex-direction:column; gap:0.85rem; }
+.mem-card {
+  background:white; border:1px solid #f0e0e8; border-radius:16px;
+  padding:0.9rem 1rem; display:flex; align-items:center; gap:0.9rem;
+}
+.mem-emoji { font-size:1.8rem; flex-shrink:0; }
+.mem-body { flex:1; min-width:0; }
+.mem-text { font-size:0.9rem; font-weight:500; color:#222; line-height:1.35; }
+.mem-meta { font-size:0.68rem; color:#ccc; margin-top:3px; }
+.add-mem-btn {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:white; border:1.5px dashed #f0c0d8; border-radius:16px;
+  padding:1rem; color:#e91e8c; font-size:0.9rem; font-weight:600; cursor:pointer;
+}
+.add-mem-btn:active { background:#fff0f5; }
+
+/* MEM OVERLAY */
+.mem-em-grid { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:1rem; }
+.mem-em-opt {
+  font-size:1.5rem; padding:6px 9px; border-radius:10px;
+  border:1.5px solid transparent; background:#fafafa; cursor:pointer;
+}
+.mem-em-opt.sel { border-color:#f48fb1; background:#fff0f5; }
+.mem-add-inp {
+  width:100%; border:1.5px solid #f0e0e8; border-radius:12px; padding:0.75rem 1rem;
+  font-family:inherit; font-size:0.95rem; outline:none; color:#222; margin-bottom:0.85rem;
+}
+.mem-add-inp:focus { border-color:#f48fb1; }
+
+/* COUNTDOWN */
+.cd-box {
+  background:linear-gradient(135deg,#fce4ec,#e8f5e9); border-radius:18px;
+  padding:1.25rem;
+}
+.cd-title { font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#e91e8c; margin-bottom:0.75rem; }
+.cd-nums { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+.cd-num { font-size:2rem; font-weight:700; color:#222; line-height:1; }
+.cd-unit { font-size:0.72rem; color:#999; margin-right:6px; }
+.cd-label { font-size:0.8rem; color:#888; margin-top:6px; }
+.cd-empty { font-size:0.85rem; color:#ccc; }
+.cd-set-row { display:flex; gap:8px; margin-top:0.85rem; flex-wrap:wrap; }
+.cd-input-f {
+  flex:1; min-width:120px; border:1.5px solid rgba(0,0,0,0.08); border-radius:10px;
+  padding:0.55rem 0.75rem; font-family:inherit; font-size:0.85rem; background:white; outline:none; color:#222;
+}
+.cd-save-btn {
+  background:#222; color:white; border:none; border-radius:10px;
+  padding:0.55rem 1rem; font-family:inherit; font-size:0.85rem; font-weight:600; cursor:pointer; white-space:nowrap;
+}
+
+/* NUDGE BTN */
+.nudge-btn {
+  width:100%; padding:1rem; background:white; border:1.5px solid #f0c0d8;
+  border-radius:16px; font-family:inherit; font-size:0.95rem; font-weight:600;
+  color:#e91e8c; cursor:pointer; transition:all 0.2s;
+}
+.nudge-btn:active, .nudge-btn:disabled { background:#fff0f5; }
+
+/* SECTION HEADING */
+.sec-head { font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#ccc; }
+</style>
+</head>
+<body>
+
+<!-- WHO SCREEN -->
+<div id="who-screen">
+  <div style="font-size:3rem">🌸</div>
+  <h1>Our Place</h1>
+  <p>who's opening the app?</p>
+  <div id="setup-warning">
+    ⚠️ Firebase not configured yet.<br>
+    Open <strong>app.js</strong> and paste your Firebase config.<br>
+    <a href="SETUP.md" target="_blank">Read the setup guide →</a>
+  </div>
+  <div class="who-btns">
+    <button class="who-btn matt" onclick="setUser('Matt')">
+      <div class="who-av" id="who-av-matt">🌿</div>
+      <span>I'm Matt</span>
+    </button>
+    <button class="who-btn jessi" onclick="setUser('Jessi')">
+      <div class="who-av" id="who-av-jessi">🌷</div>
+      <span>I'm Jessi</span>
+    </button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-avatar" id="hdr-av" onclick="openAv()">🌿</div>
+      <div>
+        <div class="hdr-name" id="hdr-name">Matt</div>
+        <div class="hdr-sub">Our Place 🌸</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span class="partner-av" id="partner-av">🌷</span>
+      <div class="dot"></div>
+      <span id="hdr-partner">Jessi</span>
+    </div>
+  </div>
+  <div class="sync-bar" id="sync-bar">connecting…</div>
+
+  <!-- HOME -->
+  <div id="home" class="scr on">
+    <div class="scroll">
+      <div class="hero">
+        <div>
+          <div class="hero-label">hey,</div>
+          <div class="hero-name" id="hero-name">Matt</div>
+          <div class="hero-date" id="hero-date">—</div>
+        </div>
+        <div class="hero-emoji" id="hero-emoji">🌿</div>
+      </div>
+
+      <div class="mood-card" onclick="openMood()">
+        <div class="mood-left">
+          <div class="mood-big" id="mood-my-emoji">🙂</div>
+          <div>
+            <div class="mood-label">your mood</div>
+            <div class="mood-current" id="mood-my-label">tap to set</div>
+          </div>
+        </div>
+        <div class="mood-right">
+          <div class="mood-partner-row">
+            <span id="mood-their-emoji">—</span>
+            <span id="mood-their-label">Jessi's mood</span>
+          </div>
+          <div style="color:#ddd;font-size:0.9rem">›</div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card" onclick="go('location')">
+          <div class="icon">📍</div>
+          <div class="ct">Location</div>
+          <div class="cs">See where you both are</div>
+        </div>
+        <div class="card" onclick="go('messages')">
+          <div class="icon">💬</div>
+          <div class="ct">Messages</div>
+          <div class="cs">Send a love note</div>
+        </div>
+        <div class="card" onclick="go('dates')">
+          <div class="icon">🌹</div>
+          <div class="ct">Date Ideas</div>
+          <div class="cs">Plan something special</div>
+        </div>
+        <div class="card" onclick="go('memories')">
+          <div class="icon">🌟</div>
+          <div class="ct">Bucket List</div>
+          <div class="cs">Things to do together</div>
+        </div>
+        <div class="card" onclick="sendNudge()" style="grid-column:1/-1">
+          <div class="icon">💭</div>
+          <div class="ct">Thinking of you</div>
+          <div class="cs">Send a little nudge to let them know you care</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCATION -->
+  <div id="location" class="scr">
+    <div class="scroll">
+      <div id="map"></div>
+      <div class="dist-card">
+        <div style="font-size:1.9rem">💛</div>
+        <div>
+          <div class="dist-meta">distance between you two</div>
+          <div class="dist-big" id="dist-num">—</div>
+          <div class="dist-meta" id="dist-sub">share your location to calculate</div>
+        </div>
+      </div>
+      <div class="loc-row">
+        <div class="loc-card me">
+          <div class="loc-who" id="me-who">Matt</div>
+          <div class="loc-addr" id="me-addr">Not shared yet</div>
+          <div class="loc-time" id="me-time">—</div>
+        </div>
+        <div class="loc-card them">
+          <div class="loc-who" id="them-who">Jessi</div>
+          <div class="loc-addr" id="them-addr">Waiting…</div>
+          <div class="loc-time" id="them-time">—</div>
+        </div>
+      </div>
+      <button class="refresh-btn" onclick="shareLocation()">📍 &nbsp;Share my location</button>
+    </div>
+  </div>
+
+  <!-- MESSAGES -->
+  <div id="messages" class="scr">
+    <div class="msgs-body" id="msgs-body">
+      <div class="day-sep">Today</div>
+    </div>
+    <div class="stickers">
+      <button class="sticker" onclick="sendSticker('🌸')">🌸</button>
+      <button class="sticker" onclick="sendSticker('💙')">💙</button>
+      <button class="sticker" onclick="sendSticker('🌿')">🌿</button>
+      <button class="sticker" onclick="sendSticker('🌷')">🌷</button>
+      <button class="sticker" onclick="sendSticker('✨')">✨</button>
+      <button class="sticker" onclick="sendSticker('🫶')">🫶</button>
+      <button class="sticker" onclick="sendSticker('🌙')">🌙</button>
+      <button class="sticker" onclick="sendSticker('💌')">💌</button>
+      <button class="sticker" onclick="sendSticker('☀️')">☀️</button>
+    </div>
+    <div class="input-row">
+      <textarea class="msg-in" id="msg-in" placeholder="say something sweet…" rows="1"></textarea>
+      <button class="send" onclick="sendMsg()">
+        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- DATE IDEAS -->
+  <div id="dates" class="scr">
+    <div class="scroll">
+      <div class="dates-header">Date Ideas 🌹</div>
+      <div class="dates-sub">Heart the ones you love · tick when done</div>
+      <div class="idea-add-row">
+        <input id="idea-in" placeholder="suggest a date idea…" onkeydown="if(event.key==='Enter')addDateIdea()">
+        <button class="idea-add-btn" onclick="addDateIdea()">Add</button>
+      </div>
+      <div id="date-list"><div class="empty-state">Loading… 🌸</div></div>
+    </div>
+  </div>
+
+  <!-- MEMORIES / BUCKET LIST -->
+  <div id="memories" class="scr">
+    <div class="scroll">
+      <div class="dates-header">Bucket List 🌟</div>
+      <div class="dates-sub">Things you want to do together</div>
+
+      <!-- Countdown -->
+      <div class="cd-box">
+        <div class="cd-title">⏳ Next Date Countdown</div>
+        <div class="cd-nums" id="cd-display"><span class="cd-empty">Set a date below ↓</span></div>
+        <div class="cd-set-row">
+          <input type="text" class="cd-input-f" id="cd-label" placeholder="e.g. Movie night 🎬">
+          <input type="date" class="cd-input-f" id="cd-input">
+          <button class="cd-save-btn" onclick="saveCountdown()">Save</button>
+        </div>
+      </div>
+
+      <button class="add-mem-btn" onclick="openAddMemory()">+ Add to bucket list</button>
+      <div id="mem-list"><div class="empty-state">Loading… 🌟</div></div>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab on" id="t-home" onclick="go('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="tab" id="t-location" onclick="go('location')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 7 12.5 7.35 12.77a.9.9 0 0 0 1.3 0C12.95 22.5 20 15.4 20 10a8 8 0 0 0-8-8z"/></svg>
+      <span>Location</span>
+    </button>
+    <button class="tab" id="t-messages" onclick="go('messages')">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Messages</span>
+    </button>
+    <button class="tab" id="t-dates" onclick="go('dates')">
+      <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <span>Dates</span>
+    </button>
+    <button class="tab" id="t-memories" onclick="go('memories')">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span>Bucket</span>
+    </button>
+  </nav>
+</div>
+
+<!-- MOOD OVERLAY -->
+<div class="overlay" id="mood-ov" onclick="closeOv('mood-ov',event)">
+  <div class="sheet">
+    <div class="sheet-title">How are you feeling?</div>
+    <div class="sheet-sub" id="mood-sub">let the other know your vibe</div>
+    <div class="mood-grid" id="mood-grid"></div>
+  </div>
+</div>
+
+<!-- AVATAR OVERLAY -->
+<div class="overlay" id="av-ov" onclick="closeOv('av-ov',event)">
+  <div class="sheet">
+    <div class="sheet-title">Choose your avatar</div>
+    <div class="sheet-sub">tap one to update</div>
+    <div class="av-grid" id="av-grid"></div>
+  </div>
+</div>
+
+<!-- ADD MEMORY OVERLAY -->
+<div class="overlay" id="mem-ov" onclick="closeOv('mem-ov',event)">
+  <div class="sheet">
+    <div class="sheet-title">Add to bucket list</div>
+    <div class="sheet-sub">something you want to do together 🌟</div>
+    <div class="mem-em-grid" id="mem-em-grid"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:0.85rem">
+      <span id="mem-emoji-sel" style="font-size:2rem">🌸</span>
+      <span style="font-size:0.8rem;color:#ccc">chosen emoji</span>
+    </div>
+    <input class="mem-add-inp" id="mem-in" placeholder="e.g. Watch the sunset at the beach…">
+    <button class="idea-add-btn" style="width:100%;padding:0.85rem" onclick="addMemory()">Add to list ✨</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  // Init memory emoji grid
+  const MEM_EMOJIS = ['🌸','✈️','🍕','🎬','🏖️','🏔️','🎭','🍷','🎊','🌅','🎵','🤿','🧁','🎡','🌍','🛶'];
+  const memGrid = document.getElementById('mem-em-grid');
+  MEM_EMOJIS.forEach((em, i) => {
+    const b = document.createElement('button');
+    b.className = 'mem-em-opt' + (i === 0 ? ' sel' : '');
+    b.textContent = em;
+    b.onclick = () => pickMemEmoji(em);
+    memGrid.appendChild(b);
+  });
+  // Init countdown display
+  renderCountdown();
+  setInterval(renderCountdown, 60000);
+</script>
+</body>
+</html>
